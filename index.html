@@ -19,9 +19,44 @@
 const defaults=structuredClone(C.hotspots||{});const key='premium-invites-julia-areas-'+location.pathname;let areas=structuredClone(defaults);try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved)Object.assign(areas,saved)}catch{};
 function place(){document.querySelectorAll('[data-key]').forEach(el=>{const p=areas[el.dataset.key];if(!p)return;for(const field of ['left','top','width','height'])el.style[field]=Number(p[field])+'%'});}
 function show(id){current=id;allScreens.forEach(el=>el.classList.toggle('active',el.id===id));}
-const music=$('music');music.volume=C.musicaVolume||.4;async function startMusic(){try{await music.play();$('musicUnlock').hidden=true}catch(e){$('musicUnlock').hidden=false}}$('musicUnlock').onclick=startMusic;
-function main(){const v=$('video');v.pause();show('principal');startMusic()}
-$('start').onclick=()=>{if(started)return;started=true;startMusic();show('videoScreen');$('video').play().catch(main)};$('skip').onclick=main;$('video').addEventListener('ended',main);$('video').addEventListener('error',main);
+const music=$('music');
+music.volume=Number.isFinite(Number(C.musicaVolume))?Math.max(0,Math.min(1,Number(C.musicaVolume))):.4;
+music.preload='auto';
+music.load();
+function startMusic(){
+  try{
+    const request=music.play();
+    if(request&&typeof request.then==='function'){
+      request.then(()=>{$('musicUnlock').hidden=true;}).catch(error=>{
+        console.warn('Não foi possível iniciar a música:',error);
+        $('musicUnlock').hidden=false;
+      });
+    }else $('musicUnlock').hidden=true;
+  }catch(error){
+    console.warn('Erro ao iniciar a música:',error);
+    $('musicUnlock').hidden=false;
+  }
+}
+music.addEventListener('error',()=>{
+  console.warn('Falha ao carregar o áudio. Código:',music.error?.code);
+  $('musicUnlock').hidden=false;
+});
+$('musicUnlock').onclick=()=>startMusic();
+function main(){
+  const v=$('video');v.pause();show('principal');
+  if(music.paused)$('musicUnlock').hidden=false;
+}
+$('start').onclick=()=>{
+  if(started)return;
+  started=true;
+  startMusic();
+  show('videoScreen');
+  const videoRequest=$('video').play();
+  if(videoRequest&&typeof videoRequest.catch==='function')videoRequest.catch(main);
+};
+$('skip').onclick=main;
+$('video').addEventListener('ended',main);
+$('video').addEventListener('error',main);
 const actions={confirmar:()=>openRsvp(),localizacao:()=>{if(!/^https:\/\//.test(C.linkLocalizacao||'')){alert('A localização do evento ainda precisa ser configurada no config.js.');return}open(C.linkLocalizacao,'_blank','noopener')},manual:()=>show('manualScreen'),dresscode:()=>show('dressScreen'),presentes:()=>show('giftScreen'),voltarManual:()=>show('principal'),voltarDress:()=>show('principal'),voltarPresentes:()=>show('principal'),infoManual:()=>{$('infoOverlay').hidden=false},fecharInfo:()=>{$('infoOverlay').hidden=true},contatoInfo:()=>{let n=String(C.whatsappCriador||'').replace(/\D/g,'');if(n.length<12){alert('Contato do criador precisa ser configurado.');return}open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá! Gostaria de saber mais sobre os convites Premium Invites.'),'_blank','noopener')}};
 document.querySelectorAll('.hit').forEach(el=>{el.addEventListener('click',e=>{if(EDIT){e.preventDefault();$('area').value=el.dataset.key;updateFields();return}actions[el.dataset.key]?.()})});$('infoOverlay').addEventListener('click',e=>{if(e.target===$('infoOverlay'))$('infoOverlay').hidden=true});
 function openRsvp(){const overlay=$('rsvpOverlay');overlay.hidden=false;$('rsvpClose').focus()}
